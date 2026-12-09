@@ -26,6 +26,7 @@ Ela queria **digitar os dados da criança e ter tudo pronto**, além de uma IA q
 | 🎙️ **IA na consulta** | Transcreve a conversa em português e organiza queixa, exame físico, avaliação e conduta nos campos do prontuário. A médica revisa e aprova. |
 | 📄 **Fim do papel** | Uma foto de ficha antiga, Caderneta ou laudo vira dados: a IA lê e a médica confere linha por linha antes de salvar. |
 | 🗓️ **Rotina do consultório** | Agenda com lembrete por WhatsApp, vacinas do PNI 2026, marcos do desenvolvimento, exames com histórico, receitas e atestados. |
+| 📡 **Monitoramento 24h** | Teste de disponibilidade a cada 15 minutos e alertas por e-mail quando o site cai ou a API falha: o suporte fica sabendo antes da clínica. |
 | 🔐 **Segurança e LGPD** | Login com conta Microsoft (Entra ID), auditoria de cada acesso, versões dos registros, backup diário e dados em Brazil South. |
 
 ### Curvas de crescimento
@@ -82,6 +83,11 @@ flowchart LR
       GPT[GPT-5.4 mini<br/>texto e visão]
       STT[gpt-4o-mini-transcribe]
     end
+    subgraph MON[Azure Monitor · Brazil South]
+      APPI[Application Insights]
+      AV[Teste de disponibilidade]
+      AL[Alertas por e-mail]
+    end
   end
 
   ACT[GitHub Actions<br/>testes, deploy e backup]
@@ -92,6 +98,8 @@ flowchart LR
   API --> BLOB
   API --> GPT
   API --> STT
+  API -. telemetria .-> APPI --> AL
+  AV -- /api/health --> API
   ACT --> SWA
 ```
 
@@ -102,6 +110,7 @@ flowchart LR
 | **Azure Table Storage** | pacientes, medições, consultas, vacinas, exames, agenda, auditoria, versões e uso de IA |
 | **Azure Blob Storage** | anexos em contêiner privado (acesso por SAS de poucos minutos) e backups |
 | **Azure AI Foundry** | GPT-5.4 mini para texto e leitura de documentos; gpt-4o-mini-transcribe para a transcrição |
+| **Application Insights + Log Analytics** | logs e falhas da API sem dados de pacientes, teste de disponibilidade e alertas por e-mail; tudo em Brazil South |
 | **GitHub Actions** | testes e deploy a cada push; backup diário das tabelas |
 | **Cost Management** | orçamento com alerta, além de um teto mensal de gasto com IA na própria API |
 
@@ -132,7 +141,13 @@ flowchart LR
 - Trilha de auditoria imutável: quem viu, criou, alterou, excluiu, imprimiu ou usou IA.
 - Versões anteriores de consultas, documentos e exames.
 - Anexos em contêiner privado, acessados só por links temporários.
-- Dados em Brazil South; backup diário; exportação completa do prontuário pelo próprio site.
+- Dados, backups e logs armazenados em Brazil South; backup diário; exportação completa do prontuário pelo próprio site.
+
+**Observabilidade**
+- Endpoint público `/api/health` que confere o Storage e não expõe nenhum dado nem detalhe de erro.
+- Teste de disponibilidade a cada 15 minutos de 2 regiões, com alerta só quando a maioria das verificações falha (evita alarme falso).
+- Alerta de erros na API, logs retidos por 30 dias, com teto diário de ingestão para o custo não surpreender.
+- Custo do monitoramento: cerca de US$ 6 por mês.
 
 **Qualidade**
 - Mais de **80 testes automatizados**: motor de cálculo, regras clínicas, validação da API, auditoria, IA e agenda.
